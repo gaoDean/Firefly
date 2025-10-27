@@ -95,6 +95,7 @@ namespace Firefly
 	{
 		public AtmoFxVessel fxVessel;
 		public bool isLoaded = false;
+		private bool isArm = false;
 
 		public bool debugMode = false;
 
@@ -262,7 +263,8 @@ namespace Firefly
 			PopulateCommandBuffer();
 
 			// create the particles
-			if (!(bool)ModSettings.I["disable_particles"]) CreateParticleSystems(onModify);  // run the function only if they're enabled in settings
+			isArm = Utils.IsRunningOnArm();
+			if (!(bool)ModSettings.I["disable_particles"] && !isArm) CreateParticleSystems(onModify);  // run the function only if they're enabled in settings
 
 			Logging.Log("Finished loading vessel");
 			isLoaded = true;
@@ -730,7 +732,7 @@ namespace Firefly
 				lastFixedTime = Time.fixedTime;
 
 				// update particle stuff like strength and direction
-				if (fxVessel.hasParticles) UpdateParticleSystems();
+				if (fxVessel.hasParticles && !isArm) UpdateParticleSystems();
 
 				// position the camera where it can see the entire vessel
 				fxVessel.airstreamCamera.transform.position = GetOrthoCameraPosition();

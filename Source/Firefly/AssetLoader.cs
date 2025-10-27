@@ -129,7 +129,8 @@ namespace Firefly
 			Logging.Log(Versioning.Version(this));
 
 			// load shader
-			bool hasShader = TryGetShader("Firefly/Firefly", out Shader sh);
+			string shaderName = Utils.IsRunningOnArm() ? "Firefly/FireflySimple" : "Firefly/Firefly";
+			bool hasShader = TryGetShader(shaderName, out Shader sh);
 			if (!hasShader)
 			{
 				Logging.Log("Failed to load shader, halting startup");

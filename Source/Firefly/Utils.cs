@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using System.Linq;
+using System.Runtime.InteropServices;
 
 namespace Firefly
 {
@@ -172,6 +173,10 @@ namespace Firefly
 
 	public static class Utils
 	{
+		public static bool IsRunningOnArm()
+		{
+			return RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+		}
 		public static bool EvaluateFloat(string text, out float val)
 		{
 			return float.TryParse(text, out val);
