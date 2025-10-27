@@ -86,6 +86,7 @@ namespace Firefly
 		public float baseLengthMultiplier = 1f;
 
 		public Material material;
+        public ComputeManager computeManager;
 	}
 
 	/// <summary>
@@ -212,6 +213,11 @@ namespace Firefly
 				material = Instantiate(AssetLoader.Instance.globalMaterial);
 				fxVessel.material = material;
 
+                if(AssetLoader.Instance.useCompute)
+                {
+                    fxVessel.computeManager = new ComputeManager(AssetLoader.Instance.globalComputeShader);
+                }
+
 				// create camera
 				GameObject cameraGO = new GameObject("AtmoFxCamera - " + vessel.name);
 				fxVessel.airstreamCamera = cameraGO.AddComponent<Camera>();
@@ -329,8 +335,25 @@ namespace Firefly
 
 				fxVessel.commandBuffer.SetGlobalColor("_ShockwaveColor", colors["shockwave"]);
 
-				// draw the mesh
-				fxVessel.commandBuffer.DrawRenderer(envelope.renderer, fxVessel.material);
+                if (AssetLoader.Instance.useCompute)
+                {
+                    Mesh mesh = null;
+                    if(envelope.renderer is SkinnedMeshRenderer)
+                    {
+                        mesh = (envelope.renderer as SkinnedMeshRenderer).sharedMesh;
+                    }
+                    else
+                    {
+                        mesh = envelope.renderer.GetComponent<MeshFilter>().sharedMesh;
+                    }
+                    fxVessel.computeManager.Dispatch(mesh, fxVessel.material, envelope.renderer.transform);
+                    fxVessel.commandBuffer.DrawProcedural(Matrix4x4.identity, fxVessel.material, 0, MeshTopology.Triangles, 6 * 2 * mesh.triangles.Length);
+                }
+                else
+                {
+				    // draw the mesh
+				    fxVessel.commandBuffer.DrawRenderer(envelope.renderer, fxVessel.material);
+                }
 			}
 		}
 
@@ -651,6 +674,11 @@ namespace Firefly
 
 			if (!onlyEnvelopes)
 			{
+                if (fxVessel.computeManager != null)
+                {
+                    fxVessel.computeManager.ReleaseBuffers();
+                }
+
 				// destroy the misc stuff
 				if (fxVessel.material != null) Destroy(fxVessel.material);
 				if (fxVessel.airstreamCamera != null) Destroy(fxVessel.airstreamCamera.gameObject);
@@ -702,6 +730,8 @@ namespace Firefly
 
 			RemoveVesselFx(false);
 		}
+
+
 
 		public void OnDestroy()
 		{
@@ -862,6 +892,11 @@ namespace Firefly
 
 			fxVessel.material.SetFloat("_StreakProbability", (float)config["streak_probability"]);
 			fxVessel.material.SetFloat("_StreakThreshold", (float)config["streak_threshold"]);
+
+            if (AssetLoader.Instance.useCompute)
+            {
+                fxVessel.computeManager.SetShaderUniforms(fxVessel.material);
+            }
 		}
 
 		/// <summary>

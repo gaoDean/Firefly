@@ -1,5 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace Firefly
@@ -19,6 +20,7 @@ namespace Firefly
 		public Dictionary<string, Material> loadedMaterials = new Dictionary<string, Material>();
 		public Dictionary<string, GameObject> loadedPrefabs = new Dictionary<string, GameObject>();
 		public Dictionary<string, Texture2D> loadedTextures = new Dictionary<string, Texture2D>();
+        public Dictionary<string, ComputeShader> loadedComputeShaders = new Dictionary<string, ComputeShader>();
 
 		// the actual stuff
 		public Material globalMaterial;
@@ -27,10 +29,15 @@ namespace Firefly
 		public Shader globalShader;
 		public bool hasShader = false;
 
+        public ComputeShader globalComputeShader;
+        public bool hasComputeShader = false;
+
 		public Texture2D iconTexture;
 
 		// is everything loaded?
 		public bool allAssetsLoaded = false;
+
+        public bool useCompute = false;
 
 		// the bundle
 		AssetBundle bundle;
@@ -40,6 +47,11 @@ namespace Firefly
 			Instance = this;
 
 			Logging.Log("AssetLoader Awake");
+
+            if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+            {
+                useCompute = true;
+            }
 
 			LoadAssets();
 			InitAssets();
@@ -116,6 +128,16 @@ namespace Firefly
 
 					loadedPrefabs.Add(prefab.name, prefab);
 				}
+
+                if(useCompute)
+                {
+                    ComputeShader[] computeShaders = bundle.LoadAllAssets<ComputeShader>();
+                    foreach(ComputeShader shader in computeShaders)
+                    {
+                        Logging.Log($"Found compute shader {shader.name}");
+                        loadedComputeShaders.Add(shader.name, shader);
+                    }
+                }
 			}
 		}
 
@@ -129,13 +151,35 @@ namespace Firefly
 			Logging.Log(Versioning.Version(this));
 
 			// load shader
-			bool hasShader = TryGetShader("Firefly/Firefly", out Shader sh);
-			if (!hasShader)
-			{
+            if(useCompute)
+            {
+                hasShader = TryGetShader("Firefly/ComputeRender", out Shader sh);
+                if (!hasShader)
+                {
+                    Logging.Log("Failed to load compute render shader, halting startup");
+                    return;
+                }
+                globalShader = sh;
+
+                hasComputeShader = TryGetComputeShader("MainPassCompute", out ComputeShader cs);
+                if(!hasComputeShader)
+                {
+                    Logging.Log("Failed to load compute shader, halting startup");
+                    return;
+                }
+                globalComputeShader = cs;
+            }
+            else
+            {
+			    hasShader = TryGetShader("Firefly/Firefly", out Shader sh);
+			    if (!hasShader)
+			    {
 				Logging.Log("Failed to load shader, halting startup");
 				return;
-			}
-			globalShader = sh;
+			    }
+			    globalShader = sh;
+            }
+
 
 			// load material
 			bool hasMaterial = TryGetMaterial("Firefly", out Material mt);
@@ -184,6 +228,18 @@ namespace Firefly
 			shader = loadedShaders[name];
 			return true;
 		}
+
+        public bool TryGetComputeShader(string name, out ComputeShader shader)
+        {
+            if(!loadedComputeShaders.ContainsKey(name))
+            {
+                shader = null;
+                return false;
+            }
+
+            shader = loadedComputeShaders[name];
+            return true;
+        }
 
 		public bool TryGetMaterial(string name, out Material shader)
 		{
